@@ -647,6 +647,32 @@
   </div>
 
   <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>© 2026 <strong class="text-slate-700">KarigarHub (कारीगर हब)</strong> • Owner: Nitin Kumar Kushwaha</div>
+      <div>Verified Local Services • Powered by Firebase</div>
+    </div>
+  </footer>
+
+  <!-- Firebase SDK & App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
     // Environment-provided globals with live Firebase fallback
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'karigarhub-16747';
     const rawFirebaseConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';

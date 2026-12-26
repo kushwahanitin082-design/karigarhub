@@ -40,7 +40,19 @@
     .muted { color: var(--muted); font-size: 13px; }
     .badge-ok { background: #dcfce7; color: var(--ok); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge-warn { background: #fef3c7; color: var(--warn); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge-bad { background: #fee2e2; color: var(--bad); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .bio-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 6px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .bio-item strong { color: var(--text); }
     .timeline { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
     .step { font-size: 12px; padding: 4px 8px; border-radius: 8px; background: #eef2f7; color: #475569; }
     .step.done { background: #dcfce7; color: var(--ok); font-weight: 700; }
@@ -148,4 +160,186 @@
         <input id="loginPhone" required pattern="[0-9]{10}" placeholder="Mobile number" />
         <input id="loginId" required placeholder="Karigar ID (e.g. KH-1001)" />
         <div id="loginMsg" class="badge-warn" style="display:none"></div>
-        <button class="primary" type="submit">Login</button
+        <button class="primary" type="submit">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="bookingsModal">
+    <div class="modal">
+      <div class="row"><h3 style="margin:0">Meri Bookings</h3><button class="soft" type="button" data-close="bookingsModal">✕</button></div>
+      <div id="bookingsList" class="form-grid"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="adminPinModal">
+    <div class="modal">
+      <div class="row"><h3 style="margin:0">Admin Panel</h3><button class="soft" type="button" data-close="adminPinModal">✕</button></div>
+      <form id="adminPinForm" class="form-grid">
+        <input id="adminPinInput" type="password" required placeholder="Admin PIN" />
+        <button class="primary" type="submit">Unlock</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const CATEGORIES = [
+        "Plumber", "Electrician", "Carpenter", "Painter", "AC Technician",
+        "Mobile Repair", "Halwai / Catering", "Driver", "Pandit ji", "Photographer",
+        "Beautician", "Barber", "Home Tutor", "Laptop Repair", "Solar Tech",
+        "Interior Work", "Packers & Movers", "DJ Wala", "Tent Wala", "Lighting & Truss",
+        "Ghodi / Band Baja", "Event Planner", "Mason / Mistri", "Welder / Fabrication",
+        "Tiles & Marble", "RO / Water Purifier", "CCTV Tech", "Pest Control",
+        "Gardener / Mali", "Appliance Repair", "Car Mechanic", "Laundry / Ironing"
+      ];
+      const ADMIN_PIN = "1234";
+      const STATUS_STEPS = ["Pending", "Accepted", "On the Way", "Completed"];
+      const STORE_KEY = "karigarhub_state_bio_v1";
+      const DB_URL_KEY = "karigarhub_rtdb_url";
+
+      const SEED_KARIGARS = [
+        { id: "KH-1001", name: "Ramesh Verma", shopName: "Verma Electricals", phone: "9876543210", category: "Electrician", area: "Civil Lines", dist: 2.1, charge: 100, rating: 4.9, status: "approved", blocked: false, featured: true },
+        { id: "KH-1002", name: "Ajay Sahu", shopName: "Sahu Plumbing Works", phone: "9876543211", category: "Plumber", area: "Saman Tiraha", dist: 3.8, charge: 100, rating: 4.7, status: "approved", blocked: false, featured: false },
+        { id: "KH-1003", name: "Suraj Singh", shopName: "Suraj Sound & DJ", phone: "9876543212", category: "DJ Wala", area: "Bus Stand", dist: 5.4, charge: 100, rating: 4.8, status: "approved", blocked: false, featured: true },
+        { id: "KH-1004", name: "Sandeep Kushwaha", shopName: "Kushwaha Tent House", phone: "9876543213", category: "Tent Wala", area: "Padra", dist: 6.2, charge: 100, rating: 4.6, status: "pending", blocked: false, featured: false }
+      ];
+
+      let state = loadState();
+      let activeCategory = "All", savedOnly = false, loggedKarigarId = null, adminUnlocked = false, logoTaps = 0, toastTimer = null;
+
+      function esc(v) {
+        return String(v ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+      function getDbUrl() {
+        try { return (localStorage.getItem(DB_URL_KEY) || "").trim().replace(/\/+$/, ""); } catch (_) { return ""; }
+      }
+      function loadState() {
+        try {
+          const p = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+          if (p && Array.isArray(p.karigars) && p.karigars.length) {
+            return { karigars: p.karigars, bookings: p.bookings || [], savedIds: p.savedIds || [], lang: p.lang || "hi" };
+          }
+        } catch (_) {}
+        return { karigars: SEED_KARIGARS.map(x => ({ ...x })), bookings: [], savedIds: [], lang: "hi" };
+      }
+      function saveState(pushCloud = true) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+        const base = getDbUrl();
+        if (pushCloud && base) {
+          fetch(base + "/karigarhub.json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ karigars: state.karigars, bookings: state.bookings, updatedAt: Date.now() })
+          }).catch(() => {});
+        }
+      }
+      async function pullCloud(showMsg = false) {
+        const base = getDbUrl();
+        const lbl = document.getElementById("syncStatusLabel");
+        if (!base) { if (lbl) lbl.textContent = "Local Mode"; if (showMsg) toast("Admin mein RTDB URL set karein"); return; }
+        try {
+          const res = await fetch(base + "/karigarhub.json");
+          const d = await res.json();
+          if (d && Array.isArray(d.karigars) && d.karigars.length) {
+            state.karigars = d.karigars;
+            if (Array.isArray(d.bookings)) state.bookings = d.bookings;
+            saveState(false); updateCounts(); renderKarigars(); renderAdminPanel(); renderDashboard();
+          }
+          if (lbl) lbl.textContent = "Cloud Synced";
+          if (showMsg) toast("Cloud sync ho gaya");
+        } catch (_) {
+          if (lbl) lbl.textContent = "Cloud Error";
+          if (showMsg) toast("Cloud sync failed");
+        }
+      }
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.textContent = msg; el.classList.add("show");
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+      function openModal(id) { document.getElementById(id)?.classList.add("open"); }
+      function closeModal(id) { document.getElementById(id)?.classList.remove("open"); }
+      function updateCounts() {
+        const el = document.getElementById("bookingCount");
+        if (el) el.textContent = String(state.bookings.length);
+      }
+      function applyModeVisibility() {
+        const pub = document.getElementById("publicSection");
+        const pubCtrl = document.getElementById("publicControls");
+        const admCtrl = document.getElementById("adminControls");
+        const sub = document.getElementById("headerSub");
+        if (pub) pub.style.display = adminUnlocked ? "none" : "block";
+        if (pubCtrl) pubCtrl.style.display = adminUnlocked ? "none" : "flex";
+        if (admCtrl) admCtrl.style.display = adminUnlocked ? "flex" : "none";
+        if (sub) {
+          sub.textContent = adminUnlocked
+            ? "Admin Workspace • Approvals, Karigars & Bookings"
+            : (state.lang === "hi" ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100");
+        }
+        renderAdminPanel();
+      }
+      function applyLang() {
+        const hi = state.lang === "hi";
+        const dict = {
+          title: hi ? "KarigarHub (कारीगर हब)" : "KarigarHub",
+          subtitle: hi ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100",
+          registerKarigar: hi ? "कारीगर ID बनाएं" : "Register Karigar",
+          karigarLogin: hi ? "कारीगर लॉगिन" : "Karigar Login",
+          myBookings: hi ? "बुकिंग्स" : "Bookings",
+          offlineBadge: hi ? "100% ऑफलाइन कैश / डायरेक्ट पेमेंट" : "100% Offline Cash/Direct Payment",
+          heroTitle: hi ? "आस-पास के वेरिफाइड कारीगर और इवेंट सेटअप" : "Verified Local Karigars & Event Setup",
+          heroDesc: hi ? "प्लंबर, इलेक्ट्रीशियन, DJ वाला, टेंट वाला और 32+ काम। न्यूनतम विज़िटिंग चार्ज ₹100।" : "Plumber, Electrician, DJ Wala, Tent Wala & 32+ trades. Min visiting charge ₹100.",
+          saved: hi ? "सेव्ड" : "Saved"
+        };
+        document.querySelectorAll("[data-i18n]").forEach(el => { const k = el.getAttribute("data-i18n"); if (dict[k]) el.textContent = dict[k]; });
+        updateCounts();
+        applyModeVisibility();
+      }
+      function renderCategories() {
+        const catLbl = document.getElementById("catCountLabel");
+        if (catLbl) catLbl.textContent = String(CATEGORIES.length);
+        const sel = document.getElementById("regCategory");
+        if (sel) {
+          sel.innerHTML = "";
+          CATEGORIES.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+        }
+        const bar = document.getElementById("categoryChips");
+        if (!bar) return;
+        bar.innerHTML = "";
+        ["All", ...CATEGORIES].forEach(c => {
+          const b = document.createElement("button"); b.type = "button";
+          b.className = "chip" + (activeCategory === c ? " active" : ""); b.textContent = c;
+          b.onclick = () => { activeCategory = c; renderCategories(); renderKarigars(); };
+          bar.appendChild(b);
+        });
+      }
+      function renderKarigars() {
+        const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+        const maxDist = Number(document.getElementById("radiusSelect")?.value || 100);
+        const list = state.karigars
+          .filter(k => k.status === "approved" && !k.blocked)
+          .filter(k => activeCategory === "All" || k.category === activeCategory)
+          .filter(k => Number(k.dist) <= maxDist)
+          .filter(k => !savedOnly || state.savedIds.includes(k.id))
+          .filter(k => !q || `${k.name} ${k.shopName \vert{}\vert{} ""} ${k.category} ${k.area}${k.id}`.toLowerCase().includes(q))
+          .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.dist) - Number(b.dist));
+        const grid = document.getElementById("karigarGrid");
+        if (!grid) return;
+        grid.innerHTML = "";
+        if (!list.length) { grid.innerHTML = `<div class="panel">Is filter mein koi approved karigar nahi mila.</div>`; return; }
+        list.forEach(k => {
+          const name = k.shopName || k.name;
+          const isSaved = state.savedIds.includes(k.id);
+          const wa = encodeURIComponent(`Namaste ${name} ji, mujhe${k.category} kaam ke liye KarigarHub se sampark karna hai.`);
+          const card = document.createElement("article"); card.className = "card";
+          card.innerHTML = `
+            <div class="row"><div><strong>${esc(name)}</strong>${k.shopName ? `<div class="muted" style="font-size:12px">Owner: ${esc(k.name)}</div>` : ""}<div class="muted">${esc(k.category)} •${esc(k.id)}</div></div><span class="badge-ok">${k.featured ? "★ Featured" : "Verified"}</span></div>
+            <div class="muted">📍 ${esc(k.area)} (${esc(k.dist)} km) • ⭐ ${esc(k.rating)} • Min ₹${Math

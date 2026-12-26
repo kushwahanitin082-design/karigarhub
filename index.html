@@ -184,7 +184,7 @@
 </head>
 <body>
   <header>
-    <div class="brand" id="logoBtn" title="5 baar tap karke Admin Panel kholein">
+    <div class="brand" id="logoBtn">
       <div class="logo">KH</div>
       <div>
         <div style="font-weight:800;font-size:17px" data-i18n="title">KarigarHub (कारीगर हब)</div>
@@ -196,7 +196,9 @@
       <button class="soft" id="openDemoBtn" type="button">Demo Mode</button>
       <button class="soft" id="openRegisterBtn" type="button" data-i18n="registerKarigar">Karigar ID Banayein</button>
       <button class="soft" id="openLoginBtn" type="button" data-i18n="karigarLogin">Karigar Login</button>
-      <button class="primary" id="openBookingsBtn" type="button" data-i18n="myBookings">Bookings (<span id="bookingCount">0</span>)</button>
+      <button class="primary" id="openBookingsBtn" type="button">
+        <span data-i18n="myBookings">Bookings</span> (<span id="bookingCount">0</span>)
+      </button>
     </div>
   </header>
 
@@ -227,7 +229,6 @@
     <div class="row" style="margin-bottom:8px">
       <div class="muted"><span id="catCountLabel">32</span> Categories Available • <span id="syncStatusLabel">Local Mode</span></div>
       <div class="controls">
-        <button class="soft" id="openAdminQuickBtn" type="button">Admin (PIN 1234)</button>
         <button class="soft" id="syncNowBtn" type="button">Sync Cloud</button>
       </div>
     </div>
@@ -245,11 +246,10 @@
       <div class="form-grid">
         <div class="muted">
           1. Demo Karigar Login: Mobile <strong>9876543210</strong>, ID <strong>KH-1001</strong><br />
-          2. Admin PIN: <strong>1234</strong> (ya 5-tap logo / #admin)<br />
-          3. Pending ID: <strong>KH-1004</strong> (Kushwaha Tent House)
+          2. Pending ID: <strong>KH-1004</strong> (Kushwaha Tent House)
         </div>
         <button class="primary" type="button" id="loadSampleBookingBtn">Sample Booking + OTP Banayein</button>
-        <button class="soft" type="button" id="demoAdminOpenBtn">Admin Panel Kholo (PIN 1234)</button>
+        <button class="soft" type="button" id="demoAdminOpenBtn">Admin Access</button>
         <button class="danger" type="button" id="resetDemoBtn">Demo Data Reset Karein</button>
       </div>
     </div>
@@ -332,11 +332,11 @@
   <div class="modal-backdrop" id="adminPinModal">
     <div class="modal">
       <div class="row">
-        <h3 style="margin:0">Secret Admin Panel</h3>
+        <h3 style="margin:0">Admin Panel</h3>
         <button class="soft" type="button" data-close="adminPinModal">✕</button>
       </div>
       <form id="adminPinForm" class="form-grid">
-        <input id="adminPinInput" type="password" required placeholder="Admin PIN (default: 1234)" />
+        <input id="adminPinInput" type="password" required placeholder="Admin PIN" />
         <button class="primary" type="submit">Unlock Admin</button>
       </form>
     </div>
@@ -365,7 +365,7 @@
 
     const ADMIN_PIN = "1234";
     const STATUS_STEPS = ["Pending", "Accepted", "On the Way", "Completed"];
-    const STORE_KEY = "karigarhub_state_v5";
+    const STORE_KEY = "karigarhub_state_v6";
     const DB_URL_KEY = "karigarhub_rtdb_url";
 
     const SEED_KARIGARS = [
@@ -474,6 +474,7 @@
         const k = el.getAttribute("data-i18n");
         if (dict[k]) el.textContent = dict[k];
       });
+      updateCounts();
     }
 
     function renderCategories() {
@@ -740,113 +741,11 @@
       saveState(); renderAdminPanel(); renderKarigars();
     }
 
-    function updateCounts() { document.getElementById("bookingCount").textContent = state.bookings.length; }
+    function updateCounts() {
+      const el = document.getElementById("bookingCount");
+      if (el) el.textContent = String(state.bookings.length);
+    }
 
     document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll("[data-close]").forEach(btn => {
-        btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
-      });
-      document.getElementById("langBtn").onclick = () => { state.lang = state.lang === "hi" ? "en" : "hi"; saveState(false); applyLang(); };
-      document.getElementById("openDemoBtn").onclick = () => openModal("demoModal");
-      document.getElementById("openAdminQuickBtn").onclick = () => openModal("adminPinModal");
-      document.getElementById("demoAdminOpenBtn").onclick = () => { closeModal("demoModal"); openModal("adminPinModal"); };
-      document.getElementById("resetDemoBtn").onclick = () => { resetLocalCache(); closeModal("demoModal"); };
-      document.getElementById("loadSampleBookingBtn").onclick = () => {
-        const otp = String(Math.floor(1000 + Math.random() * 9000));
-        state.bookings.unshift({
-          id: "BK-" + String(Date.now()).slice(-5),
-          karigarId: "KH-1001",
-          karigarName: "Verma Electricals (Ramesh Verma)",
-          custName: "Demo Customer",
-          custPhone: "9876500000",
-          custArea: "Civil Lines, Rewa",
-          workType: "Visiting ₹100+",
-          note: "Switchboard check",
-          otp,
-          status: "Pending",
-          paymentMode: "Offline Only",
-          minCharge: 100
-        });
-        saveState(); updateCounts(); closeModal("demoModal");
-        renderKarigarDashboard(); renderBookingsModal(); openModal("bookingsModal");
-        toast("Sample booking bani • OTP: " + otp);
-      };
-      document.getElementById("openRegisterBtn").onclick = () => openModal("registerModal");
-      document.getElementById("openLoginBtn").onclick = () => openModal("loginModal");
-      document.getElementById("openBookingsBtn").onclick = () => { renderBookingsModal(); openModal("bookingsModal"); };
-      document.getElementById("syncNowBtn").onclick = () => pullFromCloud(true);
-      document.getElementById("savedOnlyBtn").onclick = e => { savedOnly = !savedOnly; e.target.classList.toggle("active", savedOnly); renderKarigars(); };
-      document.getElementById("searchInput").oninput = renderKarigars;
-      document.getElementById("radiusSelect").onchange = renderKarigars;
-      document.getElementById("logoBtn").onclick = () => { logoTaps++; if (logoTaps >= 5) { logoTaps = 0; openModal("adminPinModal"); } };
-
-      document.getElementById("bookingForm").addEventListener("submit", e => {
-        e.preventDefault();
-        const kId = document.getElementById("bookKarigarId").value;
-        const k = state.karigars.find(x => x.id === kId);
-        const otp = String(Math.floor(1000 + Math.random() * 9000));
-        state.bookings.unshift({
-          id: "BK-" + String(Date.now()).slice(-5),
-          karigarId: kId,
-          karigarName: k ? (k.shopName ? `${k.shopName} (${k.name})` : k.name) : kId,
-          custName: document.getElementById("custName").value.trim(),
-          custPhone: document.getElementById("custPhone").value.trim(),
-          custArea: document.getElementById("custArea").value.trim(),
-          workType: document.getElementById("workType").value,
-          note: document.getElementById("custNote").value.trim(),
-          otp, status: "Pending", paymentMode: "Offline Only", minCharge: 100
-        });
-        saveState(); updateCounts(); closeModal("bookingModal"); e.target.reset();
-        renderKarigarDashboard(); renderAdminPanel();
-        toast("Booking bani • OTP: " + otp);
-      });
-
-      document.getElementById("registerForm").addEventListener("submit", e => {
-        e.preventDefault();
-        const id = "KH-" + String(1000 + state.karigars.length + 1);
-        state.karigars.push({
-          id,
-          name: document.getElementById("regName").value.trim(),
-          shopName: document.getElementById("regShopName").value.trim(),
-          phone: document.getElementById("regPhone").value.trim(),
-          category: document.getElementById("regCategory").value,
-          area: document.getElementById("regArea").value.trim(),
-          dist: Number(document.getElementById("regDist").value) || 3,
-          charge: Math.max(100, Number(document.getElementById("regCharge").value) || 100),
-          rating: 4.5, status: "pending", blocked: false, featured: false, available: true,
-          demoLink: document.getElementById("regDemoLink").value.trim()
-        });
-        saveState(); closeModal("registerModal"); e.target.reset();
-        renderAdminPanel();
-        toast(`ID ${id} ban gayi — Admin approval pending`);
-      });
-
-      document.getElementById("loginForm").addEventListener("submit", e => {
-        e.preventDefault();
-        const phone = document.getElementById("loginPhone").value.trim();
-        const id = document.getElementById("loginId").value.trim().toUpperCase();
-        const msg = document.getElementById("loginMsg");
-        const k = state.karigars.find(x => x.phone === phone && x.id === id);
-        if (!k) { msg.textContent = "Galat Mobile ya Karigar ID."; msg.style.display = "inline-block"; return; }
-        if (k.blocked) { msg.textContent = "Aapki ID suspend/block hai."; msg.style.display = "inline-block"; return; }
-        if (k.status !== "approved") { msg.textContent = "ID abhi Admin approval ke liye pending hai."; msg.style.display = "inline-block"; return; }
-        msg.style.display = "none";
-        loggedKarigarId = k.id;
-        closeModal("loginModal");
-        renderKarigarDashboard();
-        toast(`Welcome ${k.shopName || k.name}`);
-      });
-
-      document.getElementById("adminPinForm").onsubmit = e => {
-        e.preventDefault();
-        if (document.getElementById("adminPinInput").value === ADMIN_PIN) {
-          adminUnlocked = true; closeModal("adminPinModal"); renderAdminPanel(); toast("Admin Panel unlocked");
-        } else { toast("Galat PIN"); }
-      };
-
-      if (location.hash === "#admin") openModal("adminPinModal");
-      applyLang(); renderCategories(); renderKarigars(); updateCounts(); pullFromCloud(false);
-    });
-  </script>
-</body>
-</html>
+        btn.addEvent

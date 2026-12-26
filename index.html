@@ -40,7 +40,12 @@
     .muted { color: var(--muted); font-size: 13px; }
     .badge-ok { background: #dcfce7; color: var(--ok); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge-warn { background: #fef3c7; color: var(--warn); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge-bad { background: #fee2e2; color: var(--bad); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .bio-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 6px 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px;
+    }
     .timeline { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
     .step { font-size: 12px; padding: 4px 8px; border-radius: 8px; background: #eef2f7; color: #475569; }
     .step.done { background: #dcfce7; color: var(--ok); font-weight: 700; }
@@ -53,6 +58,7 @@
   </style>
 </head>
 <body>
+  <noscript><div class="panel" style="margin:16px">JavaScript enable karein, tabhi KarigarHub kaam karega.</div></noscript>
   <header>
     <div class="brand" id="logoBtn">
       <div class="logo">KH</div>
@@ -185,7 +191,7 @@
       ];
       const ADMIN_PIN = "1234";
       const STATUS_STEPS = ["Pending", "Accepted", "On the Way", "Completed"];
-      const STORE_KEY = "karigarhub_state_final_v1";
+      const STORE_KEY = "karigarhub_state_v5";
       const DB_URL_KEY = "karigarhub_rtdb_url";
 
       const SEED_KARIGARS = [
@@ -198,9 +204,11 @@
       let state = loadState();
       let activeCategory = "All", savedOnly = false, loggedKarigarId = null, adminUnlocked = false, logoTaps = 0, toastTimer = null;
 
-      function getDbUrl() {
-        try { return (localStorage.getItem(DB_URL_KEY) || "").trim().replace(/\/+$/, ""); } catch (_) { return ""; }
-      }
+      const esc = v => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+      const getDbUrl = () => { try { return (localStorage.getItem(DB_URL_KEY) || "").trim().replace(/\/+$/, ""); } catch (_) { return ""; } };
+      const byId = id => document.getElementById(id);
+      const on = (id, ev, fn) => { const el = byId(id); if (el) el.addEventListener(ev, fn); };
+
       function loadState() {
         try {
           const p = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -215,19 +223,17 @@
         const base = getDbUrl();
         if (pushCloud && base) {
           fetch(base + "/karigarhub.json", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            method: "PUT", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ karigars: state.karigars, bookings: state.bookings, updatedAt: Date.now() })
           }).catch(() => {});
         }
       }
       async function pullCloud(showMsg = false) {
         const base = getDbUrl();
-        const lbl = document.getElementById("syncStatusLabel");
+        const lbl = byId("syncStatusLabel");
         if (!base) { if (lbl) lbl.textContent = "Local Mode"; if (showMsg) toast("Admin mein RTDB URL set karein"); return; }
         try {
-          const res = await fetch(base + "/karigarhub.json");
-          const d = await res.json();
+          const d = await (await fetch(base + "/karigarhub.json")).json();
           if (d && Array.isArray(d.karigars) && d.karigars.length) {
             state.karigars = d.karigars;
             if (Array.isArray(d.bookings)) state.bookings = d.bookings;
@@ -241,24 +247,20 @@
         }
       }
       function toast(msg) {
-        const el = document.getElementById("toast");
-        if (!el) return;
+        const el = byId("toast"); if (!el) return;
         el.textContent = msg; el.classList.add("show");
         clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
       }
-      function openModal(id) { document.getElementById(id)?.classList.add("open"); }
-      function closeModal(id) { document.getElementById(id)?.classList.remove("open"); }
-      function updateCounts() {
-        const el = document.getElementById("bookingCount");
-        if (el) el.textContent = String(state.bookings.length);
-      }
+      const openModal = id => byId(id)?.classList.add("open");
+      const closeModal = id => byId(id)?.classList.remove("open");
+      const updateCounts = () => { const el = byId("bookingCount"); if (el) el.textContent = String(state.bookings.length); };
+
       function applyModeVisibility() {
-        document.getElementById("publicSection").style.display = adminUnlocked ? "none" : "block";
-        document.getElementById("publicControls").style.display = adminUnlocked ? "none" : "flex";
-        document.getElementById("adminControls").style.display = adminUnlocked ? "flex" : "none";
-        document.getElementById("headerSub").textContent = adminUnlocked
-          ? "Admin Workspace • Approvals, Karigars & Bookings"
-          : (state.lang === "hi" ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100");
+        const pub = byId("publicSection"), pubCtrl = byId("publicControls"), admCtrl = byId("adminControls"), sub = byId("headerSub");
+        if (pub) pub.style.display = adminUnlocked ? "none" : "block";
+        if (pubCtrl) pubCtrl.style.display = adminUnlocked ? "none" : "flex";
+        if (admCtrl) admCtrl.style.display = adminUnlocked ? "flex" : "none";
+        if (sub) sub.textContent = adminUnlocked ? "Admin Workspace • Approvals, Karigars & Bookings" : (state.lang === "hi" ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100");
         renderAdminPanel();
       }
       function applyLang() {
@@ -275,10 +277,186 @@
           saved: hi ? "सेव्ड" : "Saved"
         };
         document.querySelectorAll("[data-i18n]").forEach(el => { const k = el.getAttribute("data-i18n"); if (dict[k]) el.textContent = dict[k]; });
-        updateCounts();
-        applyModeVisibility();
+        updateCounts(); applyModeVisibility();
       }
       function renderCategories() {
-        document.getElementById("catCountLabel").textContent = String(CATEGORIES.length);
-        const sel = document.getElementById("regCategory"); sel.innerHTML = "";
-        CATEGORIES.forEach(c => { const o = document.createElement("option");
+        const catLbl = byId("catCountLabel"); if (catLbl) catLbl.textContent = String(CATEGORIES.length);
+        const sel = byId("regCategory");
+        if (sel) { sel.innerHTML = ""; CATEGORIES.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); }); }
+        const bar = byId("categoryChips"); if (!bar) return; bar.innerHTML = "";
+        ["All", ...CATEGORIES].forEach(c => {
+          const b = document.createElement("button"); b.type = "button";
+          b.className = "chip" + (activeCategory === c ? " active" : ""); b.textContent = c;
+          b.onclick = () => { activeCategory = c; renderCategories(); renderKarigars(); };
+          bar.appendChild(b);
+        });
+      }
+      function renderKarigars() {
+        const q = (byId("searchInput")?.value || "").trim().toLowerCase();
+        const maxDist = Number(byId("radiusSelect")?.value || 100);
+        const list = state.karigars
+          .filter(k => k.status === "approved" && !k.blocked)
+          .filter(k => activeCategory === "All" || k.category === activeCategory)
+          .filter(k => Number(k.dist) <= maxDist)
+          .filter(k => !savedOnly || state.savedIds.includes(k.id))
+          .filter(k => !q || `${k.name} ${k.shopName || ""} ${k.category} ${k.area} ${k.id}`.toLowerCase().includes(q))
+          .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.dist) - Number(b.dist));
+        const grid = byId("karigarGrid"); if (!grid) return; grid.innerHTML = "";
+        if (!list.length) { grid.innerHTML = `<div class="panel">Is filter mein koi approved karigar nahi mila.</div>`; return; }
+        list.forEach(k => {
+          const name = k.shopName || k.name, isSaved = state.savedIds.includes(k.id);
+          const wa = encodeURIComponent(`Namaste ${name} ji, mujhe ${k.category} kaam ke liye KarigarHub se sampark karna hai.`);
+          const card = document.createElement("article"); card.className = "card";
+          card.innerHTML = `
+            <div class="row"><div><strong>${esc(name)}</strong>${k.shopName ? `<div class="muted" style="font-size:12px">Owner: ${esc(k.name)}</div>` : ""}<div class="muted">${esc(k.category)} • ${esc(k.id)}</div></div><span class="badge-ok">${k.featured ? "★ Featured" : "Verified"}</span></div>
+            <div class="muted">📍 ${esc(k.area)} (${esc(k.dist)} km) • ⭐ ${esc(k.rating)} • Min ₹${Math.max(100, Number(k.charge) || 100)}</div>
+            <div class="row"><button class="primary book-btn" type="button">Book (Offline)</button><a href="https://wa.me/91${esc(k.phone)}?text=${wa}" target="_blank" rel="noopener"><button class="soft" type="button">WhatsApp</button></a><button class="soft save-btn" type="button">${isSaved ? "Saved ♥" : "Save ♡"}</button></div>
+          `;
+          card.querySelector(".book-btn").onclick = () => { byId("bookKarigarId").value = k.id; byId("bookingModalTitle").textContent = `Book ${name} — ${k.category}`; openModal("bookingModal"); };
+          card.querySelector(".save-btn").onclick = () => { state.savedIds = isSaved ? state.savedIds.filter(x => x !== k.id) : [...state.savedIds, k.id]; saveState(false); renderKarigars(); toast(isSaved ? "Removed" : "Saved"); };
+          grid.appendChild(card);
+        });
+      }
+      function renderBookingsModal() {
+        const wrap = byId("bookingsList"); if (!wrap) return;
+        wrap.innerHTML = state.bookings.length ? state.bookings.map(b => `
+          <div class="card">
+            <div class="row"><strong>${esc(b.id)} — ${esc(b.karigarName)}</strong><span class="badge-ok">OTP: ${esc(b.otp)}</span></div>
+            <div class="muted">${esc(b.custArea)} • Offline Only • Min ₹100</div>
+            <div class="timeline">${STATUS_STEPS.map(s => `<span class="step ${STATUS_STEPS.indexOf(s) <= STATUS_STEPS.indexOf(b.status) ? "done" : ""}">${s}</span>`).join("")}</div>
+          </div>
+        `).join("") : `<div class="muted">Abhi koi booking nahi hai.</div>`;
+      }
+      function renderDashboard() {
+        const box = byId("karigarDashboard"); if (!box) return;
+        if (!loggedKarigarId || adminUnlocked) { box.style.display = "none"; return; }
+        const k = state.karigars.find(x => x.id === loggedKarigarId); if (!k) { box.style.display = "none"; return; }
+        const mine = state.bookings.filter(b => b.karigarId === k.id);
+        box.style.display = "block";
+        box.innerHTML = `<div class="row"><strong>Karigar Dashboard: ${esc(k.shopName || k.name)} (${esc(k.id)})</strong><button class="soft" type="button" id="loBtn">Logout</button></div><div class="form-grid" id="dList" style="margin-top:10px"></div>`;
+        on("loBtn", "click", () => { loggedKarigarId = null; renderDashboard(); });
+        const dList = byId("dList"); if (!dList) return;
+        if (!mine.length) { dList.innerHTML = `<div class="muted">Koi booking nahi.</div>`; return; }
+        mine.forEach(b => {
+          const card = document.createElement("div"); card.className = "card";
+          card.innerHTML = `<div class="row"><strong>${esc(b.id)} • ${esc(b.custName)} (${esc(b.custPhone)})</strong><span class="badge-warn">${esc(b.status)}</span></div><div class="muted">${esc(b.custArea)}</div><div class="row act"></div>`;
+          const act = card.querySelector(".act");
+          if (b.status === "Pending") { const btn = document.createElement("button"); btn.className = "primary"; btn.type = "button"; btn.textContent = "Accept"; btn.onclick = () => { b.status = "Accepted"; saveState(); renderDashboard(); toast("Accepted"); }; act.appendChild(btn); }
+          else if (b.status === "Accepted") { const btn = document.createElement("button"); btn.className = "primary"; btn.type = "button"; btn.textContent = "On the Way"; btn.onclick = () => { b.status = "On the Way"; saveState(); renderDashboard(); toast("On the Way"); }; act.appendChild(btn); }
+          else if (b.status === "On the Way") {
+            const inp = document.createElement("input"); inp.placeholder = "4-digit OTP"; inp.style.width = "120px";
+            const btn = document.createElement("button"); btn.className = "primary"; btn.type = "button"; btn.textContent = "Complete";
+            btn.onclick = () => { if (inp.value.trim() !== b.otp) return toast("Galat OTP"); b.status = "Completed"; saveState(); renderDashboard(); toast("Completed"); };
+            act.append(inp, btn);
+          }
+          dList.appendChild(card);
+        });
+      }
+      function resetLocalData() {
+        try { localStorage.removeItem(STORE_KEY); } catch (_) {}
+        state = { karigars: SEED_KARIGARS.map(x => ({ ...x })), bookings: [], savedIds: [], lang: state.lang };
+        saveState(false); updateCounts(); renderKarigars(); renderAdminPanel(); renderDashboard(); toast("Reset");
+      }
+      function lockAdmin() { adminUnlocked = false; applyModeVisibility(); renderKarigars(); renderDashboard(); }
+      const bioHtml = k => `
+        <div class="bio-grid">
+          <div><strong>ID:</strong> ${esc(k.id)}</div><div><strong>Naam:</strong> ${esc(k.name)}</div>
+          <div><strong>Shop:</strong> ${esc(k.shopName || "—")}</div><div><strong>Category:</strong> ${esc(k.category)}</div>
+          <div><strong>Mobile:</strong> ${esc(k.phone)}</div><div><strong>Area:</strong> ${esc(k.area)}</div>
+          <div><strong>Distance:</strong> ${esc(k.dist ?? "—")} km</div><div><strong>Min Charge:</strong> ₹${Math.max(100, Number(k.charge) || 100)}</div>
+          <div><strong>Rating:</strong> ⭐ ${esc(k.rating ?? "4.5")}</div><div><strong>Featured:</strong> ${k.featured ? "Yes ★" : "No"}</div>
+          <div><strong>Account:</strong> ${k.blocked ? "Blocked" : "Active"}</div>
+        </div>`;
+      const statusBadge = k => k.blocked ? `<span class="badge-bad">Blocked</span>` : k.status === "approved" ? `<span class="badge-ok">Approved</span>` : k.status === "rejected" ? `<span class="badge-bad">Rejected</span>` : `<span class="badge-warn">Pending</span>`;
+
+      function renderAdminPanel() {
+        const box = byId("adminPanel"); if (!box) return;
+        if (!adminUnlocked) { box.style.display = "none"; return; }
+        const pending = state.karigars.filter(k => k.status === "pending");
+        box.style.display = "block";
+        box.innerHTML = `
+          <div class="row"><strong>Pending Approvals (${pending.length})</strong><span class="muted">Total Karigars: ${state.karigars.length} • Bookings: ${state.bookings.length}</span></div>
+          <div class="row" style="margin-top:10px"><input id="rtdbInp" value="${esc(getDbUrl())}" placeholder="Firebase RTDB URL (https://...firebaseio.com)" style="flex:1;min-width:220px" /><button class="primary" type="button" id="saveDbBtn">Save & Sync</button><button class="danger" type="button" id="rstBtn">Reset Data</button></div>
+          <div class="form-grid" id="pList" style="margin-top:12px"></div>
+          <h4 style="margin:18px 0 6px">All Karigars Bio Data (${state.karigars.length})</h4>
+          <div class="form-grid" id="allKList"></div>
+          <h4 style="margin:18px 0 6px">Bookings Overview (${state.bookings.length})</h4>
+          <div class="form-grid" id="allBList"></div>
+        `;
+        on("saveDbBtn", "click", () => {
+          const v = (byId("rtdbInp")?.value || "").trim().replace(/\/+$/, "");
+          if (v && !v.startsWith("https://")) return toast("HTTPS URL daalein");
+          try { localStorage.setItem(DB_URL_KEY, v); } catch (_) {}
+          pullCloud(true);
+        });
+        on("rstBtn", "click", resetLocalData);
+
+        const pList = byId("pList");
+        if (pList) {
+          if (!pending.length) pList.innerHTML = `<div class="muted">Koi pending request nahi.</div>`;
+          pending.forEach(k => {
+            const c = document.createElement("div"); c.className = "card";
+            c.innerHTML = `<div class="row"><strong>${esc(k.name)} (${esc(k.id)})</strong>${statusBadge(k)}</div>${bioHtml(k)}<div class="row"><button class="primary ok" type="button">Approve</button><button class="danger no" type="button">Reject</button></div>`;
+            c.querySelector(".ok").onclick = () => { k.status = "approved"; saveState(); renderAdminPanel(); renderKarigars(); toast("Approved"); };
+            c.querySelector(".no").onclick = () => { k.status = "rejected"; saveState(); renderAdminPanel(); renderKarigars(); toast("Rejected"); };
+            pList.appendChild(c);
+          });
+        }
+        const allK = byId("allKList");
+        if (allK) {
+          state.karigars.forEach(k => {
+            const c = document.createElement("div"); c.className = "card";
+            c.innerHTML = `<div class="row"><strong>${esc(k.shopName || k.name)} (${esc(k.id)})</strong>${statusBadge(k)}</div>${bioHtml(k)}<div class="row"><button class="soft feat" type="button">${k.featured ? "Unfeature" : "Feature"}</button><button class="danger blk" type="button">${k.blocked ? "Unblock" : "Block"}</button></div>`;
+            c.querySelector(".feat").onclick = () => { k.featured = !k.featured; saveState(); renderAdminPanel(); renderKarigars(); };
+            c.querySelector(".blk").onclick = () => { k.blocked = !k.blocked; saveState(); renderAdminPanel(); renderKarigars(); };
+            allK.appendChild(c);
+          });
+        }
+        const allB = byId("allBList");
+        if (allB) allB.innerHTML = state.bookings.length ? state.bookings.map(b => `<div class="card"><div class="row"><strong>${esc(b.id)} — ${esc(b.karigarName)}</strong><span class="badge-warn">${esc(b.status)} • OTP ${esc(b.otp)}</span></div><div class="muted">${esc(b.custName)} (${esc(b.custPhone)}) • ${esc(b.custArea)}</div></div>`).join("") : `<div class="muted">Abhi koi booking nahi.</div>`;
+      }
+
+      document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => closeModal(b.getAttribute("data-close")); });
+      on("langBtn", "click", () => { state.lang = state.lang === "hi" ? "en" : "hi"; saveState(false); applyLang(); });
+      on("openRegisterBtn", "click", () => openModal("registerModal"));
+      on("openLoginBtn", "click", () => openModal("loginModal"));
+      on("openBookingsBtn", "click", () => { renderBookingsModal(); openModal("bookingsModal"); });
+      on("syncNowBtn", "click", () => pullCloud(true));
+      on("adminSyncBtn", "click", () => pullCloud(true));
+      on("adminLockTopBtn", "click", lockAdmin);
+      on("savedOnlyBtn", "click", e => { savedOnly = !savedOnly; e.currentTarget.classList.toggle("active", savedOnly); renderKarigars(); });
+      on("searchInput", "input", renderKarigars);
+      on("radiusSelect", "change", renderKarigars);
+      on("logoBtn", "click", () => { if (!adminUnlocked && ++logoTaps >= 5) { logoTaps = 0; openModal("adminPinModal"); } });
+
+      on("bookingForm", "submit", e => {
+        e.preventDefault();
+        const kId = byId("bookKarigarId")?.value || "", k = state.karigars.find(x => x.id === kId), otp = String(Math.floor(1000 + Math.random() * 9000));
+        state.bookings.unshift({ id: "BK-" + String(Date.now()).slice(-5), karigarId: kId, karigarName: k ? (k.shopName || k.name) : kId, custName: (byId("custName")?.value || "").trim(), custPhone: (byId("custPhone")?.value || "").trim(), custArea: (byId("custArea")?.value || "").trim(), otp, status: "Pending" });
+        saveState(); updateCounts(); closeModal("bookingModal"); e.target.reset(); renderDashboard(); toast("OTP: " + otp);
+      });
+      on("registerForm", "submit", e => {
+        e.preventDefault();
+        const id = "KH-" + String(1000 + state.karigars.length + 1);
+        state.karigars.push({ id, name: (byId("regName")?.value || "").trim(), shopName: (byId("regShopName")?.value || "").trim(), phone: (byId("regPhone")?.value || "").trim(), category: byId("regCategory")?.value || CATEGORIES[0], area: (byId("regArea")?.value || "").trim(), dist: Number(byId("regDist")?.value) || 3, charge: Math.max(100, Number(byId("regCharge")?.value) || 100), rating: 4.5, status: "pending", blocked: false, featured: false });
+        saveState(); closeModal("registerModal"); e.target.reset(); renderAdminPanel(); toast("Pending: " + id);
+      });
+      on("loginForm", "submit", e => {
+        e.preventDefault();
+        const phone = (byId("loginPhone")?.value || "").trim(), id = (byId("loginId")?.value || "").trim().toUpperCase();
+        const k = state.karigars.find(x => x.phone === phone && x.id === id), msg = byId("loginMsg");
+        if (!k || k.blocked || k.status !== "approved") { if (msg) { msg.textContent = "Login failed / Pending"; msg.style.display = "inline-block"; } return; }
+        if (msg) msg.style.display = "none"; loggedKarigarId = k.id; closeModal("loginModal"); renderDashboard(); toast("Welcome");
+      });
+      on("adminPinForm", "submit", e => {
+        e.preventDefault();
+        if ((byId("adminPinInput")?.value || "") === ADMIN_PIN) { adminUnlocked = true; closeModal("adminPinModal"); applyModeVisibility(); toast("Admin Unlocked"); }
+        else toast("Galat PIN");
+      });
+
+      if (location.hash === "#admin") openModal("adminPinModal");
+      try { applyLang(); renderCategories(); renderKarigars(); updateCounts(); pullCloud(false); } catch (err) { console.error(err); }
+    })();
+  </script>
+</body>
+</html>

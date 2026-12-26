@@ -125,7 +125,6 @@
     .muted { color: var(--muted); font-size: 13px; }
     .badge-ok { background: #dcfce7; color: var(--ok); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge-warn { background: #fef3c7; color: var(--warn); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .badge-bad { background: #fee2e2; color: var(--bad); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -183,10 +182,10 @@
       </div>
     </div>
     <div class="controls">
-      <button class="soft" id="langBtn">हि / EN</button>
-      <button class="soft" id="openRegisterBtn" data-i18n="registerKarigar">Karigar ID Banayein</button>
-      <button class="soft" id="openLoginBtn" data-i18n="karigarLogin">Karigar Login</button>
-      <button class="primary" id="openBookingsBtn" data-i18n="myBookings">Bookings (<span id="bookingCount">0</span>)</button>
+      <button class="soft" id="langBtn" type="button">हि / EN</button>
+      <button class="soft" id="openRegisterBtn" type="button" data-i18n="registerKarigar">Karigar ID Banayein</button>
+      <button class="soft" id="openLoginBtn" type="button" data-i18n="karigarLogin">Karigar Login</button>
+      <button class="primary" id="openBookingsBtn" type="button" data-i18n="myBookings">Bookings (<span id="bookingCount">0</span>)</button>
     </div>
   </header>
 
@@ -205,7 +204,7 @@
           <option value="25">25 km</option>
           <option value="100">All Area</option>
         </select>
-        <button class="accent" id="savedOnlyBtn" data-i18n="saved">Saved</button>
+        <button class="accent" id="savedOnlyBtn" type="button" data-i18n="saved">Saved</button>
       </div>
     </section>
 
@@ -214,7 +213,7 @@
 
     <div class="row" style="margin-bottom:8px">
       <div class="muted"><span id="catCountLabel">32</span> Categories Available • <span id="syncStatusLabel">Local Mode</span></div>
-      <button class="soft" id="syncNowBtn">Sync Cloud</button>
+      <button class="soft" id="syncNowBtn" type="button">Sync Cloud</button>
     </div>
     <div class="filter-bar" id="categoryChips"></div>
     <div class="grid" id="karigarGrid"></div>
@@ -225,7 +224,7 @@
     <div class="modal">
       <div class="row">
         <h3 style="margin:0" id="bookingModalTitle">Book Karigar</h3>
-        <button class="soft" onclick="closeModal('bookingModal')">✕</button>
+        <button class="soft" type="button" data-close="bookingModal">✕</button>
       </div>
       <form id="bookingForm" class="form-grid">
         <input type="hidden" id="bookKarigarId" />
@@ -249,7 +248,7 @@
     <div class="modal">
       <div class="row">
         <h3 style="margin:0">Nayi Karigar ID Banayein</h3>
-        <button class="soft" onclick="closeModal('registerModal')">✕</button>
+        <button class="soft" type="button" data-close="registerModal">✕</button>
       </div>
       <form id="registerForm" class="form-grid">
         <input id="regName" required placeholder="Poora naam *" />
@@ -271,7 +270,7 @@
     <div class="modal">
       <div class="row">
         <h3 style="margin:0">Karigar Login</h3>
-        <button class="soft" onclick="closeModal('loginModal')">✕</button>
+        <button class="soft" type="button" data-close="loginModal">✕</button>
       </div>
       <form id="loginForm" class="form-grid">
         <input id="loginPhone" required pattern="[0-9]{10}" placeholder="Mobile number (e.g. 9876543210)" />
@@ -287,7 +286,7 @@
     <div class="modal">
       <div class="row">
         <h3 style="margin:0">Meri Bookings</h3>
-        <button class="soft" onclick="closeModal('bookingsModal')">✕</button>
+        <button class="soft" type="button" data-close="bookingsModal">✕</button>
       </div>
       <div id="bookingsList" class="form-grid"></div>
     </div>
@@ -298,7 +297,7 @@
     <div class="modal">
       <div class="row">
         <h3 style="margin:0">Secret Admin Panel</h3>
-        <button class="soft" onclick="closeModal('adminPinModal')">✕</button>
+        <button class="soft" type="button" data-close="adminPinModal">✕</button>
       </div>
       <form id="adminPinForm" class="form-grid">
         <input id="adminPinInput" type="password" required placeholder="Admin PIN (default: 1234)" />
@@ -322,7 +321,7 @@
 
     const ADMIN_PIN = "1234";
     const STATUS_STEPS = ["Pending", "Accepted", "On the Way", "Completed"];
-    const STORE_KEY = "karigarhub_state_v3";
+    const STORE_KEY = "karigarhub_state_v4";
     const DB_URL_KEY = "karigarhub_rtdb_url";
 
     const SEED_KARIGARS = [
@@ -361,15 +360,29 @@
 
     function saveState(pushCloud = true) {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
-      if (pushCloud && getDbBaseUrl()) {
-        pushToCloud().catch(() => {});
-      }
+      if (pushCloud && getDbBaseUrl()) pushToCloud().catch(() => {});
     }
 
     async function pushToCloud() {
       const base = getDbBaseUrl();
       if (!base) return;
-      await fetch(`${base}/karigarhub.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ karigars: state.karigars, bookings: state.bookings, updatedAt: Date.now() }) }); }  async function pullFromCloud(showMsg = false) { const base = getDbBaseUrl(); const label = document.getElementById("syncStatusLabel"); if (!base) { label.textContent = "Local Mode"; if (showMsg) toast("Admin Panel mein Firebase RTDB URL set karein"); return; } try { const res = await fetch(`${base}/karigarhub.json`);
+      await fetch(`${base}/karigarhub.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ karigars: state.karigars, bookings: state.bookings, updatedAt: Date.now() })
+      });
+    }
+
+    async function pullFromCloud(showMsg = false) {
+      const base = getDbBaseUrl();
+      const label = document.getElementById("syncStatusLabel");
+      if (!base) {
+        label.textContent = "Local Mode";
+        if (showMsg) toast("Admin Panel mein Firebase RTDB URL set karein");
+        return;
+      }
+      try {
+        const res = await fetch(`${base}/karigarhub.json`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if (data && Array.isArray(data.karigars) && data.karigars.length) {
@@ -399,6 +412,10 @@
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
 
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+    });
+
     function applyLang() {
       const hi = state.lang === "hi";
       const dict = {
@@ -414,16 +431,3 @@
       };
       document.querySelectorAll("[data-i18n]").forEach(el => {
         const k = el.getAttribute("data-i18n");
-        if (dict[k]) el.textContent = dict[k];
-      });
-    }
-
-    function renderCategories() {
-      document.getElementById("catCountLabel").textContent = String(CATEGORIES.length);
-      const regSelect = document.getElementById("regCategory");
-      regSelect.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
-
-      const chips = document.getElementById("categoryChips");
-      const all = ["All", ...CATEGORIES];
-      chips.innerHTML = all.map(c =>
-        `<button class="chip ${activeCategory === c ? "active" : ""}" onclick="setCategory('${c.replace(/'/g, "\\'")}')">${c}</button>` ).join(""); }  function setCategory(c) { activeCategory = c; renderCategories(); renderKarigars(); }  function renderKarigars() { const q = document.getElementById("searchInput").value.trim().toLowerCase(); const maxDist = Number(document.getElementById("radiusSelect").value); const list = state.karigars .filter(k => k.status === "approved" && !k.blocked) .filter(k => activeCategory === "All" \vert{}\vert{} k.category === activeCategory) .filter(k => k.dist <= maxDist) .filter(k => !savedOnly \vert{}\vert{} state.savedIds.includes(k.id)) .filter(k => !q \vert{}\vert{} `${k.name} ${k.shopName \vert{}\vert{} ""} ${

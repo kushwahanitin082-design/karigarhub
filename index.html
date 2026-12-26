@@ -40,19 +40,7 @@
     .muted { color: var(--muted); font-size: 13px; }
     .badge-ok { background: #dcfce7; color: var(--ok); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge-warn { background: #fef3c7; color: var(--warn); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .badge-bad { background: #fee2e2; color: var(--bad); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
-    .bio-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 6px 12px;
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 13px;
-    }
-    .bio-item strong { color: var(--text); }
     .timeline { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
     .step { font-size: 12px; padding: 4px 8px; border-radius: 8px; background: #eef2f7; color: #475569; }
     .step.done { background: #dcfce7; color: var(--ok); font-weight: 700; }
@@ -197,7 +185,7 @@
       ];
       const ADMIN_PIN = "1234";
       const STATUS_STEPS = ["Pending", "Accepted", "On the Way", "Completed"];
-      const STORE_KEY = "karigarhub_state_bio_v1";
+      const STORE_KEY = "karigarhub_state_final_v1";
       const DB_URL_KEY = "karigarhub_rtdb_url";
 
       const SEED_KARIGARS = [
@@ -210,13 +198,6 @@
       let state = loadState();
       let activeCategory = "All", savedOnly = false, loggedKarigarId = null, adminUnlocked = false, logoTaps = 0, toastTimer = null;
 
-      function esc(v) {
-        return String(v ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
       function getDbUrl() {
         try { return (localStorage.getItem(DB_URL_KEY) || "").trim().replace(/\/+$/, ""); } catch (_) { return ""; }
       }
@@ -272,18 +253,12 @@
         if (el) el.textContent = String(state.bookings.length);
       }
       function applyModeVisibility() {
-        const pub = document.getElementById("publicSection");
-        const pubCtrl = document.getElementById("publicControls");
-        const admCtrl = document.getElementById("adminControls");
-        const sub = document.getElementById("headerSub");
-        if (pub) pub.style.display = adminUnlocked ? "none" : "block";
-        if (pubCtrl) pubCtrl.style.display = adminUnlocked ? "none" : "flex";
-        if (admCtrl) admCtrl.style.display = adminUnlocked ? "flex" : "none";
-        if (sub) {
-          sub.textContent = adminUnlocked
-            ? "Admin Workspace • Approvals, Karigars & Bookings"
-            : (state.lang === "hi" ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100");
-        }
+        document.getElementById("publicSection").style.display = adminUnlocked ? "none" : "block";
+        document.getElementById("publicControls").style.display = adminUnlocked ? "none" : "flex";
+        document.getElementById("adminControls").style.display = adminUnlocked ? "flex" : "none";
+        document.getElementById("headerSub").textContent = adminUnlocked
+          ? "Admin Workspace • Approvals, Karigars & Bookings"
+          : (state.lang === "hi" ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100");
         renderAdminPanel();
       }
       function applyLang() {
@@ -304,42 +279,6 @@
         applyModeVisibility();
       }
       function renderCategories() {
-        const catLbl = document.getElementById("catCountLabel");
-        if (catLbl) catLbl.textContent = String(CATEGORIES.length);
-        const sel = document.getElementById("regCategory");
-        if (sel) {
-          sel.innerHTML = "";
-          CATEGORIES.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
-        }
-        const bar = document.getElementById("categoryChips");
-        if (!bar) return;
-        bar.innerHTML = "";
-        ["All", ...CATEGORIES].forEach(c => {
-          const b = document.createElement("button"); b.type = "button";
-          b.className = "chip" + (activeCategory === c ? " active" : ""); b.textContent = c;
-          b.onclick = () => { activeCategory = c; renderCategories(); renderKarigars(); };
-          bar.appendChild(b);
-        });
-      }
-      function renderKarigars() {
-        const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
-        const maxDist = Number(document.getElementById("radiusSelect")?.value || 100);
-        const list = state.karigars
-          .filter(k => k.status === "approved" && !k.blocked)
-          .filter(k => activeCategory === "All" || k.category === activeCategory)
-          .filter(k => Number(k.dist) <= maxDist)
-          .filter(k => !savedOnly || state.savedIds.includes(k.id))
-          .filter(k => !q || `${k.name} ${k.shopName \vert{}\vert{} ""} ${k.category} ${k.area}${k.id}`.toLowerCase().includes(q))
-          .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.dist) - Number(b.dist));
-        const grid = document.getElementById("karigarGrid");
-        if (!grid) return;
-        grid.innerHTML = "";
-        if (!list.length) { grid.innerHTML = `<div class="panel">Is filter mein koi approved karigar nahi mila.</div>`; return; }
-        list.forEach(k => {
-          const name = k.shopName || k.name;
-          const isSaved = state.savedIds.includes(k.id);
-          const wa = encodeURIComponent(`Namaste ${name} ji, mujhe${k.category} kaam ke liye KarigarHub se sampark karna hai.`);
-          const card = document.createElement("article"); card.className = "card";
-          card.innerHTML = `
-            <div class="row"><div><strong>${esc(name)}</strong>${k.shopName ? `<div class="muted" style="font-size:12px">Owner: ${esc(k.name)}</div>` : ""}<div class="muted">${esc(k.category)} •${esc(k.id)}</div></div><span class="badge-ok">${k.featured ? "★ Featured" : "Verified"}</span></div>
-            <div class="muted">📍 ${esc(k.area)} (${esc(k.dist)} km) • ⭐ ${esc(k.rating)} • Min ₹${Math
+        document.getElementById("catCountLabel").textContent = String(CATEGORIES.length);
+        const sel = document.getElementById("regCategory"); sel.innerHTML = "";
+        CATEGORIES.forEach(c => { const o = document.createElement("option");

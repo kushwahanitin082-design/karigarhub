@@ -58,59 +58,53 @@
       <div class="logo">KH</div>
       <div>
         <div style="font-weight:800;font-size:17px" data-i18n="title">KarigarHub (कारीगर हब)</div>
-        <div class="muted" data-i18n="subtitle">Offline Payment Only • Min Visiting ₹100</div>
+        <div class="muted" id="headerSub" data-i18n="subtitle">Offline Payment Only • Min Visiting ₹100</div>
       </div>
     </div>
-    <div class="controls">
+    <div class="controls" id="publicControls">
       <button class="soft" id="langBtn" type="button">हि / EN</button>
-      <button class="soft" id="openDemoBtn" type="button">Demo Mode</button>
       <button class="soft" id="openRegisterBtn" type="button" data-i18n="registerKarigar">Karigar ID Banayein</button>
       <button class="soft" id="openLoginBtn" type="button" data-i18n="karigarLogin">Karigar Login</button>
       <button class="primary" id="openBookingsBtn" type="button"><span data-i18n="myBookings">Bookings</span> (<span id="bookingCount">0</span>)</button>
     </div>
+    <div class="controls" id="adminControls" style="display:none">
+      <button class="soft" id="adminSyncBtn" type="button">Sync Cloud</button>
+      <button class="danger" id="adminLockTopBtn" type="button">Lock Admin</button>
+    </div>
   </header>
 
   <main class="container">
-    <section class="banner">
-      <div>
-        <span class="pill" data-i18n="offlineBadge">100% Offline Cash/Direct Payment</span>
-        <h1 style="margin:8px 0 4px;font-size:24px" data-i18n="heroTitle">Aas-paas ke Verified Karigar & Event Setup</h1>
-        <p style="margin:0;opacity:.92" data-i18n="heroDesc">Plumber, Electrician, DJ Wala, Tent Wala aur 32+ kaam. Minimum visiting charge ₹100.</p>
+    <section id="publicSection">
+      <section class="banner">
+        <div>
+          <span class="pill" data-i18n="offlineBadge">100% Offline Cash/Direct Payment</span>
+          <h1 style="margin:8px 0 4px;font-size:24px" data-i18n="heroTitle">Aas-paas ke Verified Karigar & Event Setup</h1>
+          <p style="margin:0;opacity:.92" data-i18n="heroDesc">Plumber, Electrician, DJ Wala, Tent Wala aur 32+ kaam. Minimum visiting charge ₹100.</p>
+        </div>
+        <div class="controls">
+          <input id="searchInput" placeholder="Naam, dukan, area, kaam..." />
+          <select id="radiusSelect">
+            <option value="5">5 km</option>
+            <option value="10" selected>10 km</option>
+            <option value="25">25 km</option>
+            <option value="100">All Area</option>
+          </select>
+          <button class="accent" id="savedOnlyBtn" type="button" data-i18n="saved">Saved</button>
+        </div>
+      </section>
+
+      <section id="karigarDashboard" class="panel" style="display:none"></section>
+
+      <div class="row" style="margin-bottom:8px">
+        <div class="muted"><span id="catCountLabel">32</span> Categories Available • <span id="syncStatusLabel">Local Mode</span></div>
+        <button class="soft" id="syncNowBtn" type="button">Sync Cloud</button>
       </div>
-      <div class="controls">
-        <input id="searchInput" placeholder="Naam, dukan, area, kaam..." />
-        <select id="radiusSelect">
-          <option value="5">5 km</option>
-          <option value="10" selected>10 km</option>
-          <option value="25">25 km</option>
-          <option value="100">All Area</option>
-        </select>
-        <button class="accent" id="savedOnlyBtn" type="button" data-i18n="saved">Saved</button>
-      </div>
+      <div class="filter-bar" id="categoryChips"></div>
+      <div class="grid" id="karigarGrid"></div>
     </section>
 
-    <section id="karigarDashboard" class="panel" style="display:none"></section>
     <section id="adminPanel" class="panel" style="display:none"></section>
-
-    <div class="row" style="margin-bottom:8px">
-      <div class="muted"><span id="catCountLabel">32</span> Categories Available • <span id="syncStatusLabel">Local Mode</span></div>
-      <button class="soft" id="syncNowBtn" type="button">Sync Cloud</button>
-    </div>
-    <div class="filter-bar" id="categoryChips"></div>
-    <div class="grid" id="karigarGrid"></div>
   </main>
-
-  <div class="modal-backdrop" id="demoModal">
-    <div class="modal">
-      <div class="row"><h3 style="margin:0">KarigarHub Demo</h3><button class="soft" type="button" data-close="demoModal">✕</button></div>
-      <div class="form-grid">
-        <div class="muted">Demo Login: <strong>9876543210</strong> / <strong>KH-1001</strong> • Pending: <strong>KH-1004</strong></div>
-        <button class="primary" type="button" id="loadSampleBookingBtn">Sample Booking + OTP</button>
-        <button class="soft" type="button" id="demoAdminOpenBtn">Admin Access</button>
-        <button class="danger" type="button" id="resetDemoBtn">Reset Demo Data</button>
-      </div>
-    </div>
-  </div>
 
   <div class="modal-backdrop" id="bookingModal">
     <div class="modal">
@@ -191,7 +185,7 @@
       ];
       const ADMIN_PIN = "1234";
       const STATUS_STEPS = ["Pending", "Accepted", "On the Way", "Completed"];
-      const STORE_KEY = "karigarhub_state_v8";
+      const STORE_KEY = "karigarhub_state_v10";
       const DB_URL_KEY = "karigarhub_rtdb_url";
 
       const SEED_KARIGARS = [
@@ -258,6 +252,15 @@
         const el = document.getElementById("bookingCount");
         if (el) el.textContent = String(state.bookings.length);
       }
+      function applyModeVisibility() {
+        document.getElementById("publicSection").style.display = adminUnlocked ? "none" : "block";
+        document.getElementById("publicControls").style.display = adminUnlocked ? "none" : "flex";
+        document.getElementById("adminControls").style.display = adminUnlocked ? "flex" : "none";
+        document.getElementById("headerSub").textContent = adminUnlocked
+          ? "Admin Workspace • Approvals, Karigars & Bookings"
+          : (state.lang === "hi" ? "सिर्फ ऑफलाइन पेमेंट • न्यूनतम विज़िटिंग ₹100" : "Offline Payment Only • Min Visiting ₹100");
+        renderAdminPanel();
+      }
       function applyLang() {
         const hi = state.lang === "hi";
         const dict = {
@@ -273,6 +276,7 @@
         };
         document.querySelectorAll("[data-i18n]").forEach(el => { const k = el.getAttribute("data-i18n"); if (dict[k]) el.textContent = dict[k]; });
         updateCounts();
+        applyModeVisibility();
       }
       function renderCategories() {
         document.getElementById("catCountLabel").textContent = String(CATEGORIES.length);
@@ -294,23 +298,23 @@
           .filter(k => activeCategory === "All" || k.category === activeCategory)
           .filter(k => Number(k.dist) <= maxDist)
           .filter(k => !savedOnly || state.savedIds.includes(k.id))
-          .filter(k => !q || `${k.name} ${k.shopName || ""} ${k.category} ${k.area} ${k.id}`.toLowerCase().includes(q))
+          .filter(k => !q || `${k.name} ${k.shopName \vert{}\vert{} ""} ${k.category} ${k.area}${k.id}`.toLowerCase().includes(q))
           .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.dist) - Number(b.dist));
         const grid = document.getElementById("karigarGrid"); grid.innerHTML = "";
         if (!list.length) { grid.innerHTML = `<div class="panel">Is filter mein koi approved karigar nahi mila.</div>`; return; }
         list.forEach(k => {
           const name = k.shopName || k.name;
           const isSaved = state.savedIds.includes(k.id);
-          const wa = encodeURIComponent(`Namaste ${name} ji, mujhe ${k.category} kaam ke liye KarigarHub se sampark karna hai.`);
+          const wa = encodeURIComponent(`Namaste ${name} ji, mujhe${k.category} kaam ke liye KarigarHub se sampark karna hai.`);
           const card = document.createElement("article"); card.className = "card";
           card.innerHTML = `
-            <div class="row"><div><strong>${name}</strong>${k.shopName ? `<div class="muted" style="font-size:12px">Owner: ${k.name}</div>` : ""}<div class="muted">${k.category} • ${k.id}</div></div><span class="badge-ok">${k.featured ? "★ Featured" : "Verified"}</span></div>
+            <div class="row"><div><strong>${name}</strong>${k.shopName ? `<div class="muted" style="font-size:12px">Owner: ${k.name}</div>` : ""}<div class="muted">${k.category} •${k.id}</div></div><span class="badge-ok">${k.featured ? "★ Featured" : "Verified"}</span></div>
             <div class="muted">📍 ${k.area} (${k.dist} km) • ⭐ ${k.rating} • Min ₹${Math.max(100, Number(k.charge) || 100)}</div>
             <div class="row"><button class="primary book-btn" type="button">Book (Offline)</button><a href="https://wa.me/91${k.phone}?text=${wa}" target="_blank" rel="noopener"><button class="soft" type="button">WhatsApp</button></a><button class="soft save-btn" type="button">${isSaved ? "Saved ♥" : "Save ♡"}</button></div>
           `;
           card.querySelector(".book-btn").onclick = () => {
             document.getElementById("bookKarigarId").value = k.id;
-            document.getElementById("bookingModalTitle").textContent = `Book ${name} — ${k.category}`;
+            document.getElementById("bookingModalTitle").textContent = `Book ${name} —${k.category}`;
             openModal("bookingModal");
           };
           card.querySelector(".save-btn").onclick = () => {
@@ -324,7 +328,7 @@
         const wrap = document.getElementById("bookingsList");
         wrap.innerHTML = state.bookings.length ? state.bookings.map(b => `
           <div class="card">
-            <div class="row"><strong>${b.id} — ${b.karigarName}</strong><span class="badge-ok">OTP: ${b.otp}</span></div>
+            <div class="row"><strong>${b.id} —${b.karigarName}</strong><span class="badge-ok">OTP: ${b.otp}</span></div>
             <div class="muted">${b.custArea} • Offline Only • Min ₹100</div>
             <div class="timeline">${STATUS_STEPS.map(s => `<span class="step ${STATUS_STEPS.indexOf(s) <= STATUS_STEPS.indexOf(b.status) ? "done" : ""}">${s}</span>`).join("")}</div>
           </div>
@@ -332,12 +336,12 @@
       }
       function renderDashboard() {
         const box = document.getElementById("karigarDashboard");
-        if (!loggedKarigarId) { box.style.display = "none"; return; }
+        if (!loggedKarigarId || adminUnlocked) { box.style.display = "none"; return; }
         const k = state.karigars.find(x => x.id === loggedKarigarId);
         if (!k) { box.style.display = "none"; return; }
         const mine = state.bookings.filter(b => b.karigarId === k.id);
         box.style.display = "block";
-        box.innerHTML = `<div class="row"><strong>Karigar Dashboard: ${k.shopName || k.name} (${k.id})</strong><button class="soft" type="button" id="loBtn">Logout</button></div><div class="form-grid" id="dList" style="margin-top:10px"></div>`;
+        box.innerHTML = `<div class="row"><strong>Karigar Dashboard: ${k.shopName \vert{}\vert{} k.name} (${k.id})</strong><button class="soft" type="button" id="loBtn">Logout</button></div><div class="form-grid" id="dList" style="margin-top:10px"></div>`;
         document.getElementById("loBtn").onclick = () => { loggedKarigarId = null; renderDashboard(); };
         const dList = document.getElementById("dList");
         if (!mine.length) { dList.innerHTML = `<div class="muted">Koi booking nahi.</div>`; return; }
@@ -361,17 +365,26 @@
         state = { karigars: SEED_KARIGARS.map(x => ({ ...x })), bookings: [], savedIds: [], lang: state.lang };
         saveState(false); updateCounts(); renderKarigars(); renderAdminPanel(); renderDashboard(); toast("Reset");
       }
+      function lockAdmin() {
+        adminUnlocked = false;
+        applyModeVisibility();
+        renderKarigars();
+        renderDashboard();
+      }
       function renderAdminPanel() {
         const box = document.getElementById("adminPanel");
         if (!adminUnlocked) { box.style.display = "none"; return; }
         const pending = state.karigars.filter(k => k.status === "pending");
         box.style.display = "block";
         box.innerHTML = `
-          <div class="row"><strong>Admin Panel — Pending (${pending.length})</strong><button class="soft" type="button" id="lockBtn">Lock</button></div>
-          <div class="row" style="margin-top:10px"><input id="rtdbInp" value="${getDbUrl()}" placeholder="Firebase RTDB URL (https://...firebaseio.com)" style="flex:1;min-width:220px" /><button class="primary" type="button" id="saveDbBtn">Save & Sync</button><button class="danger" type="button" id="rstBtn">Reset</button></div>
-          <div class="form-grid" id="pList" style="margin-top:10px"></div>
+          <div class="row"><strong>Pending Approvals (${pending.length})</strong><span class="muted">Total Karigars: ${state.karigars.length} • Bookings: ${state.bookings.length}</span></div>
+          <div class="row" style="margin-top:10px"><input id="rtdbInp" value="${getDbUrl()}" placeholder="Firebase RTDB URL (https://...firebaseio.com)" style="flex:1;min-width:220px" /><button class="primary" type="button" id="saveDbBtn">Save & Sync</button><button class="danger" type="button" id="rstBtn">Reset Data</button></div>
+          <div class="form-grid" id="pList" style="margin-top:12px"></div>
+          <h4 style="margin:16px 0 6px">All Karigars</h4>
+          <div class="form-grid" id="allKList"></div>
+          <h4 style="margin:16px 0 6px">Bookings Overview</h4>
+          <div class="form-grid" id="allBList"></div>
         `;
-        document.getElementById("lockBtn").onclick = () => { adminUnlocked = false; renderAdminPanel(); };
         document.getElementById("saveDbBtn").onclick = () => {
           const v = document.getElementById("rtdbInp").value.trim().replace(/\/+$/, "");
           if (v && !v.startsWith("https://")) return toast("HTTPS URL daalein");
@@ -379,86 +392,18 @@
           pullCloud(true);
         };
         document.getElementById("rstBtn").onclick = resetLocalData;
+
         const pList = document.getElementById("pList");
         if (!pending.length) pList.innerHTML = `<div class="muted">Koi pending request nahi.</div>`;
         pending.forEach(k => {
           const c = document.createElement("div"); c.className = "card";
-          c.innerHTML = `<div class="row"><strong>${k.name}${k.shopName ? ` (${k.shopName})` : ""} • ${k.category}</strong><button class="primary ok" type="button">Approve</button><button class="danger no" type="button">Reject</button></div>`;
+          c.innerHTML = `<div class="row"><strong>${k.name}${k.shopName ? ` (${k.shopName})` : ""} • ${k.category} •${k.phone}</strong><div class="row"><button class="primary ok" type="button">Approve</button><button class="danger no" type="button">Reject</button></div></div>`;
           c.querySelector(".ok").onclick = () => { k.status = "approved"; saveState(); renderAdminPanel(); renderKarigars(); toast("Approved"); };
           c.querySelector(".no").onclick = () => { k.status = "rejected"; saveState(); renderAdminPanel(); renderKarigars(); toast("Rejected"); };
           pList.appendChild(c);
         });
-      }
 
-      document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeModal(b.getAttribute("data-close")));
-      document.getElementById("langBtn").onclick = () => { state.lang = state.lang === "hi" ? "en" : "hi"; saveState(false); applyLang(); };
-      document.getElementById("openDemoBtn").onclick = () => openModal("demoModal");
-      document.getElementById("demoAdminOpenBtn").onclick = () => { closeModal("demoModal"); openModal("adminPinModal"); };
-      document.getElementById("resetDemoBtn").onclick = () => { resetLocalData(); closeModal("demoModal"); };
-      document.getElementById("loadSampleBookingBtn").onclick = () => {
-        const otp = String(Math.floor(1000 + Math.random() * 9000));
-        state.bookings.unshift({ id: "BK-" + String(Date.now()).slice(-5), karigarId: "KH-1001", karigarName: "Verma Electricals", custName: "Demo User", custPhone: "9876500000", custArea: "Rewa", otp, status: "Pending" });
-        saveState(); updateCounts(); closeModal("demoModal"); renderBookingsModal(); openModal("bookingsModal"); toast("OTP: " + otp);
-      };
-      document.getElementById("openRegisterBtn").onclick = () => openModal("registerModal");
-      document.getElementById("openLoginBtn").onclick = () => openModal("loginModal");
-      document.getElementById("openBookingsBtn").onclick = () => { renderBookingsModal(); openModal("bookingsModal"); };
-      document.getElementById("syncNowBtn").onclick = () => pullCloud(true);
-      document.getElementById("savedOnlyBtn").onclick = e => { savedOnly = !savedOnly; e.target.classList.toggle("active", savedOnly); renderKarigars(); };
-      document.getElementById("searchInput").oninput = renderKarigars;
-      document.getElementById("radiusSelect").onchange = renderKarigars;
-      document.getElementById("logoBtn").onclick = () => { logoTaps++; if (logoTaps >= 5) { logoTaps = 0; openModal("adminPinModal"); } };
-
-      document.getElementById("bookingForm").onsubmit = e => {
-        e.preventDefault();
-        const kId = document.getElementById("bookKarigarId").value;
-        const k = state.karigars.find(x => x.id === kId);
-        const otp = String(Math.floor(1000 + Math.random() * 9000));
-        state.bookings.unshift({
-          id: "BK-" + String(Date.now()).slice(-5),
-          karigarId: kId,
-          karigarName: k ? (k.shopName || k.name) : kId,
-          custName: document.getElementById("custName").value.trim(),
-          custPhone: document.getElementById("custPhone").value.trim(),
-          custArea: document.getElementById("custArea").value.trim(),
-          otp, status: "Pending"
-        });
-        saveState(); updateCounts(); closeModal("bookingModal"); e.target.reset(); renderDashboard(); toast("OTP: " + otp);
-      };
-      document.getElementById("registerForm").onsubmit = e => {
-        e.preventDefault();
-        const id = "KH-" + String(1000 + state.karigars.length + 1);
-        state.karigars.push({
-          id,
-          name: document.getElementById("regName").value.trim(),
-          shopName: document.getElementById("regShopName").value.trim(),
-          phone: document.getElementById("regPhone").value.trim(),
-          category: document.getElementById("regCategory").value,
-          area: document.getElementById("regArea").value.trim(),
-          dist: Number(document.getElementById("regDist").value) || 3,
-          charge: Math.max(100, Number(document.getElementById("regCharge").value) || 100),
-          rating: 4.5, status: "pending", blocked: false, featured: false
-        });
-        saveState(); closeModal("registerModal"); e.target.reset(); renderAdminPanel(); toast("Pending: " + id);
-      };
-      document.getElementById("loginForm").onsubmit = e => {
-        e.preventDefault();
-        const phone = document.getElementById("loginPhone").value.trim();
-        const id = document.getElementById("loginId").value.trim().toUpperCase();
-        const k = state.karigars.find(x => x.phone === phone && x.id === id);
-        const msg = document.getElementById("loginMsg");
-        if (!k || k.blocked || k.status !== "approved") { msg.textContent = "Login failed / Pending"; msg.style.display = "inline-block"; return; }
-        msg.style.display = "none"; loggedKarigarId = k.id; closeModal("loginModal"); renderDashboard(); toast("Welcome");
-      };
-      document.getElementById("adminPinForm").onsubmit = e => {
-        e.preventDefault();
-        if (document.getElementById("adminPinInput").value === ADMIN_PIN) { adminUnlocked = true; closeModal("adminPinModal"); renderAdminPanel(); toast("Unlocked"); }
-        else toast("Galat PIN");
-      };
-      if (location.hash === "#admin") openModal("adminPinModal");
-
-      applyLang(); renderCategories(); renderKarigars(); updateCounts(); pullCloud(false);
-    })();
-  </script>
-</body>
-</html>
+        const allK = document.getElementById("allKList");
+        state.karigars.forEach(k => {
+          const c = document.createElement("div"); c.className = "card";
+          c.innerHTML = `<div class="row"><strong>${k.name}${k.shopName ? ` (${k.shopName})` : ""}</strong><span class="muted">${k.id} • ${k.category} •${k.status}</span><div class="row"><button class="soft feat" type="button">${k.featured ? "Unfeature" : "Feature"}</button><button class="danger blk" type="button">${k.blocked ? "Unblock" : "Block"}</
